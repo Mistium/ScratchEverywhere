@@ -204,7 +204,6 @@
   "ui.memory.category.code": "JIT code",
   "ui.memory.category.bytecodeData": "Bytecode data",
   "ui.memory.category.graphics": "Graphics",
-  "ui.memory.category.penColor": "Pen layer copy",
   "ui.memory.category.freeHeap": "Free heap",
   "ui.memory.category.unknown": "Unknown",
   "ui.memory.pool.title": "{name}: {used} of {total}",

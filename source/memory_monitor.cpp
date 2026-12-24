@@ -258,8 +258,6 @@ const char *categoryName(Category category) {
         return "Bytecode data";
     case Category::Graphics:
         return "Graphics";
-    case Category::PenColor:
-        return "Pen layer copy";
     case Category::FreeHeap:
         return "Free heap";
     case Category::Unknown:
@@ -321,8 +319,6 @@ Rgb categoryColor(Category category) {
         return {230, 200, 80};
     case Category::Graphics:
         return {170, 130, 255};
-    case Category::PenColor:
-        return {160, 220, 60};
     case Category::FreeHeap:
         return {120, 150, 190};
     case Category::Unknown:
@@ -344,8 +340,6 @@ Breakdown breakdown(const OS::MemoryStats &polled, bool includeFreeHeap) {
     size_t known = 0;
     for (size_t i = 0; i < static_cast<size_t>(Category::FreeHeap); i++) {
         if (!reporters[i]) continue;
-        const Category category = static_cast<Category>(i);
-        if (stats.secondaryTotal && category == Category::Graphics) continue;
         const size_t bytes = reporters[i]();
         if (bytes == 0) continue;
         out.segments[out.count++] = {static_cast<Category>(i), bytes};

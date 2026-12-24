@@ -54,7 +54,6 @@ enum class Category : uint8_t {
     Code, // JIT
     BytecodeData,
     Graphics,
-    PenColor, // pen layer copy for color sensing
     FreeHeap, // freed by the app but still held by the allocator
     Unknown,
     Count,
