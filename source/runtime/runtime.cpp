@@ -169,6 +169,7 @@ void registerMemoryReporters() {
         }
         return size_t(0);
     });
+    MemoryMonitor::registerReporter(Category::PenColor, [] { return globalRenderer ? globalRenderer->penColorBytes() : size_t(0); });
     MemoryMonitor::registerReporter(Category::Audio, [] { return Mixer::memoryBytes(); });
     MemoryMonitor::registerReporter(Category::Fonts, [] { return FontManager::memoryBytes() + (gpuIsInProcess() ? FontManager::gpuBytes() : 0); });
     MemoryMonitor::registerReporter(Category::Project, [] { return Scratch::projectMemoryBytes() + (Scratch::sb3InRam ? Unzip::zipBuffer.capacity() : size_t(0)); });
@@ -208,6 +209,9 @@ bool Scratch::initializeRuntime() {
         if (level == MemoryMonitor::ReclaimLevel::Hard) Scratch::releaseProjectArchive();
     });
     MemoryMonitor::registerReclaimer("costume images", [](MemoryMonitor::ReclaimLevel level) { Scratch::reclaimMemory(level == MemoryMonitor::ReclaimLevel::Hard); });
+    MemoryMonitor::registerReclaimer("pen layer copy", [](MemoryMonitor::ReclaimLevel) {
+        if (globalRenderer) globalRenderer->releasePenColor();
+    });
 #ifdef ENABLE_AUDIO
     MemoryMonitor::registerReclaimer("sound file cache", [](MemoryMonitor::ReclaimLevel) { SoundStream::clearFileCache(); });
 #endif

@@ -40,6 +40,8 @@ const char *categoryKey(Category category) {
         return "ui.memory.category.bytecodeData";
     case Category::Graphics:
         return "ui.memory.category.graphics";
+    case Category::PenColor:
+        return "ui.memory.category.penColor";
     case Category::FreeHeap:
         return "ui.memory.category.freeHeap";
     case Category::Unknown:

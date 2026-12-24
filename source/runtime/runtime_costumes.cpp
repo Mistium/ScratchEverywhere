@@ -193,6 +193,8 @@ void Scratch::loadCurrentCostumeImage(Sprite *sprite) {
 }
 
 void Scratch::flushCostumeImages() {
+    Render::freeUnusedPenColor();
+
     static std::vector<std::string_view> activeCostumes;
     activeCostumes.clear();
     activeCostumes.reserve(sprites.size());

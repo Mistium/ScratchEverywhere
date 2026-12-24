@@ -114,7 +114,6 @@ static void flushPenVertsIfLarge(SDL_Renderer *renderer) {
 #endif
 
 static PenColorCache penColorCache;
-static SDL_Rect penColorRect = {0, 0, 0, 0};
 static double penColorScale = 1.0;
 static int penColorTexW = 0;
 static int penColorTexH = 0;
@@ -568,8 +567,10 @@ void Renderer_SDL2::cleanupPen() {
     penVerts.shrink_to_fit();
 }
 
+size_t Renderer_SDL2::penColorBytes() const { return penColorCache.bytes(); }
+void Renderer_SDL2::releasePenColor() { penColorCache.release(); }
+
 void Renderer_SDL2::preparePenColorQuery(float minX, float minY, float maxX, float maxY) {
-    penColorRect = {0, 0, 0, 0};
     if (penTexture == nullptr) return;
 
     penColorTexW = penTextureSize.x;
@@ -581,7 +582,7 @@ void Renderer_SDL2::preparePenColorQuery(float minX, float minY, float maxX, flo
     const int x1 = std::clamp(static_cast<int>(std::ceil(maxX * penColorScale + penColorTexW / 2.0)) + 2, 0, penColorTexW);
     const int y1 = std::clamp(static_cast<int>(std::ceil(-minY * penColorScale + penColorTexH / 2.0)) + 2, 0, penColorTexH);
 
-    const bool readable = penColorCache.require(penColorTexW, penColorTexH, x0, y0, x1, y1, [this](const PenColorCache::Rect &area, uint8_t *pixels, size_t pitch) {
+    penColorCache.require(penColorTexW, penColorTexH, x0, y0, x1, y1, [this](const PenColorCache::Rect &area, uint8_t *pixels) {
         SDL_Texture *previous = SDL_GetRenderTarget(Sdlrenderer);
         SDL_SetRenderTarget(Sdlrenderer, penTexture);
 #if SDL_HAS_GEOMETRY
@@ -596,18 +597,17 @@ void Renderer_SDL2::preparePenColorQuery(float minX, float minY, float maxX, flo
         }
 #endif
         const SDL_Rect rect = {area.x, area.y, area.w, area.h};
-        const bool ok = SDL_RenderReadPixels(Sdlrenderer, &rect, SDL_PIXELFORMAT_RGBA32, pixels, static_cast<int>(pitch)) == 0;
+        const bool ok = SDL_RenderReadPixels(Sdlrenderer, &rect, SDL_PIXELFORMAT_RGBA32, pixels, area.w * 4) == 0;
         SDL_SetRenderTarget(Sdlrenderer, previous);
         return ok;
     });
-    if (readable) penColorRect = {x0, y0, x1 - x0, y1 - y0};
 }
 
 bool Renderer_SDL2::samplePenColor(float x, float y, uint8_t &r, uint8_t &g, uint8_t &b, uint8_t &a) {
     const int px = static_cast<int>(std::floor(x * penColorScale + penColorTexW / 2.0));
     const int py = static_cast<int>(std::floor(-y * penColorScale + penColorTexH / 2.0));
-    if (px < penColorRect.x || py < penColorRect.y || px >= penColorRect.x + penColorRect.w || py >= penColorRect.y + penColorRect.h) return false;
     const uint8_t *pixel = penColorCache.pixel(px, py);
+    if (pixel == nullptr) return false;
     r = pixel[0];
     g = pixel[1];
     b = pixel[2];

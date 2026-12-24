@@ -53,7 +53,6 @@ static int overrideHeight = 0;
 SDL_Texture *penTexture = nullptr;
 
 static PenColorCache penColorCache;
-static SDL_Rect penColorRect = {0, 0, 0, 0};
 static double penColorScale = 1.0;
 static float penColorTexW = 0;
 static float penColorTexH = 0;
@@ -429,8 +428,10 @@ void Renderer_SDL3::cleanupPen() {
     }
 }
 
+size_t Renderer_SDL3::penColorBytes() const { return penColorCache.bytes(); }
+void Renderer_SDL3::releasePenColor() { penColorCache.release(); }
+
 void Renderer_SDL3::preparePenColorQuery(float minX, float minY, float maxX, float maxY) {
-    penColorRect = {0, 0, 0, 0};
     if (penTexture == nullptr) return;
 
     SDL_GetTextureSize(penTexture, &penColorTexW, &penColorTexH);
@@ -443,7 +444,7 @@ void Renderer_SDL3::preparePenColorQuery(float minX, float minY, float maxX, flo
     const int x1 = std::clamp(static_cast<int>(std::ceil(maxX * penColorScale + penColorTexW / 2.0)) + 2, 0, w);
     const int y1 = std::clamp(static_cast<int>(std::ceil(-minY * penColorScale + penColorTexH / 2.0)) + 2, 0, h);
 
-    const bool readable = penColorCache.require(w, h, x0, y0, x1, y1, [this](const PenColorCache::Rect &area, uint8_t *pixels, size_t pitch) {
+    penColorCache.require(w, h, x0, y0, x1, y1, [this](const PenColorCache::Rect &area, uint8_t *pixels) {
         SDL3Batch::flush();
         SDL_Texture *previous = SDL_GetRenderTarget(Sdlrenderer);
         SDL_SetRenderTarget(Sdlrenderer, penTexture);
@@ -456,18 +457,17 @@ void Renderer_SDL3::preparePenColorQuery(float minX, float minY, float maxX, flo
         if (surface == nullptr) return false;
         const bool whole = surface->w == area.w && surface->h == area.h;
         for (int y = 0; whole && y < area.h; y++)
-            std::memcpy(pixels + static_cast<size_t>(y) * pitch, static_cast<const uint8_t *>(surface->pixels) + static_cast<size_t>(y) * surface->pitch, static_cast<size_t>(area.w) * 4);
+            std::memcpy(pixels + static_cast<size_t>(y) * area.w * 4, static_cast<const uint8_t *>(surface->pixels) + static_cast<size_t>(y) * surface->pitch, static_cast<size_t>(area.w) * 4);
         SDL_DestroySurface(surface);
         return whole;
     });
-    if (readable) penColorRect = {x0, y0, x1 - x0, y1 - y0};
 }
 
 bool Renderer_SDL3::samplePenColor(float x, float y, uint8_t &r, uint8_t &g, uint8_t &b, uint8_t &a) {
     const int px = static_cast<int>(std::floor(x * penColorScale + penColorTexW / 2.0));
     const int py = static_cast<int>(std::floor(-y * penColorScale + penColorTexH / 2.0));
-    if (px < penColorRect.x || py < penColorRect.y || px >= penColorRect.x + penColorRect.w || py >= penColorRect.y + penColorRect.h) return false;
     const uint8_t *pixel = penColorCache.pixel(px, py);
+    if (pixel == nullptr) return false;
     r = pixel[0];
     g = pixel[1];
     b = pixel[2];

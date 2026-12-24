@@ -715,7 +715,10 @@ bool collision::isTouchingColor(Sprite *sprite, uint8_t r, uint8_t g, uint8_t b)
     const float minY = std::floor(sprite->yPosition - scaledRadius);
     const float maxY = std::ceil(sprite->yPosition + scaledRadius);
 
-    if (globalRenderer) globalRenderer->preparePenColorQuery(minX, minY, maxX, maxY);
+    if (globalRenderer) {
+        globalRenderer->penColorIdleFrames = 0;
+        globalRenderer->preparePenColorQuery(minX, minY, maxX, maxY);
+    }
 
     uint8_t er, eg, eb;
     for (float y = minY; y <= maxY; y += 1.0f) {
@@ -751,7 +754,10 @@ bool collision::colorIsTouchingColor(Sprite *sprite, uint8_t maskR, uint8_t mask
     const float minY = std::floor(sprite->yPosition - scaledRadius);
     const float maxY = std::ceil(sprite->yPosition + scaledRadius);
 
-    if (globalRenderer) globalRenderer->preparePenColorQuery(minX, minY, maxX, maxY);
+    if (globalRenderer) {
+        globalRenderer->penColorIdleFrames = 0;
+        globalRenderer->preparePenColorQuery(minX, minY, maxX, maxY);
+    }
 
     uint8_t sr, sg, sb, er, eg, eb;
     for (float y = minY; y <= maxY; y += 1.0f) {

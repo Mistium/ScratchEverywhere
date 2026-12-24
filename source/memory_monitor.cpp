@@ -194,6 +194,8 @@ void releaseReserve() {
     reserveBlock = nullptr;
 }
 
+Pressure pressure() { return lastPressure; }
+
 Pressure update(bool canReclaim) {
     static Timer clock;
     static Timer pollTimer;
@@ -256,6 +258,8 @@ const char *categoryName(Category category) {
         return "Bytecode data";
     case Category::Graphics:
         return "Graphics";
+    case Category::PenColor:
+        return "Pen layer copy";
     case Category::FreeHeap:
         return "Free heap";
     case Category::Unknown:
@@ -317,6 +321,8 @@ Rgb categoryColor(Category category) {
         return {230, 200, 80};
     case Category::Graphics:
         return {170, 130, 255};
+    case Category::PenColor:
+        return {160, 220, 60};
     case Category::FreeHeap:
         return {120, 150, 190};
     case Category::Unknown:

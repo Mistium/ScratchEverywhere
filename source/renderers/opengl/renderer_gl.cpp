@@ -281,6 +281,9 @@ void Renderer_GL::cleanupPen() {
     }
 }
 
+size_t Renderer_GL::penColorBytes() const { return penColorPixels.capacity(); }
+void Renderer_GL::releasePenColor() { std::vector<uint8_t>().swap(penColorPixels); }
+
 void Renderer_GL::preparePenColorQuery(float minX, float minY, float maxX, float maxY) {
     if (penTexture == 0) {
         penColorPixels.clear();
