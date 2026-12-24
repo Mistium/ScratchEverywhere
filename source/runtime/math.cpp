@@ -189,6 +189,27 @@ nonstd::expected<double, std::string> Math::parseNumber(std::string_view str) {
                 return static_cast<double>(value);
             }
             if (significant >= 310) return nonstd::make_unexpected("Invalid Argument");
+#if defined(__cpp_lib_to_chars) && (__cpp_lib_to_chars >= 201611L)
+            // The number lies between its first 19 digits and those plus one, and nearly always both round to the same double.
+            uint64_t leading = 0;
+            for (size_t i = first; i < first + 19; i++)
+                leading = leading * 10 + static_cast<uint64_t>(data[i] - '0');
+            const auto scaled = [exponent = significant - 19](uint64_t digits, double &out) {
+                char text[32];
+                char *at = std::to_chars(text, text + sizeof text, digits).ptr;
+                *at++ = 'e';
+                at = std::to_chars(at, text + sizeof text, exponent).ptr;
+                return std::from_chars(text, at, out).ec == std::errc();
+            };
+            double below, above;
+            if (scaled(leading, below) && scaled(leading + 1, above) && below == above) return below;
+#endif
+        } else {
+            // Whatever follows the digits already rules most text out, however long it is.
+            const char next = data[end];
+            const bool sign = end == 0 && (next == '+' || next == '-');
+            const bool prefix = end == 1 && data[0] == '0' && (next == 'x' || next == 'X' || next == 'b' || next == 'B' || next == 'o' || next == 'O');
+            if (next != '.' && next != 'e' && next != 'E' && !sign && !prefix) return nonstd::make_unexpected("Invalid Argument");
         }
     }
 

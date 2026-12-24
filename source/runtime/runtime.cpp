@@ -126,6 +126,7 @@ bool Scratch::useCustomUsername = false;
 std::string Scratch::customUsername;
 
 std::unordered_map<std::string, std::shared_ptr<Image>> Scratch::costumeImages;
+uint64_t Scratch::costumeImagesGeneration = 1;
 std::set<std::string> Scratch::failedCostumeImages;
 
 namespace {
@@ -339,6 +340,7 @@ void Scratch::cleanupScratchProject() {
 
     Scratch::cleanupSprites();
     costumeImages.clear();
+    costumeImagesGeneration++;
     failedCostumeImages.clear();
     Mixer::cleanupAudio();
     Render::monitors.clear();

@@ -229,6 +229,18 @@ const TextInfo &textInfoOf(uint32_t k, const std::shared_ptr<const std::string> 
 }
 } // namespace
 
+static void letterOfValue(const Value &value, double index, std::string &letter) {
+    if (value.isString()) {
+        StringPool::utf16LetterAt(value.stringId(), index, letter);
+        return;
+    }
+    letter.clear();
+    if (!(index >= 0)) return;
+    // Numbers, booleans and colors are written in ASCII, so each letter is a byte.
+    const std::string text = value.asString();
+    if (index < static_cast<double>(text.size())) letter.push_back(text[static_cast<size_t>(index)]);
+}
+
 void LIR_FUNC jitLetterOfVariable(Context *ctx, const StringOp *op) {
     const Code &code = *ctx->code;
     const auto number = [&](uint32_t slot) { return ctx->slots[slot]; };
@@ -249,8 +261,7 @@ void LIR_FUNC jitLetterOfVariable(Context *ctx, const StringOp *op) {
                     letter = Math::utf16CharAt(std::string_view(source), static_cast<size_t>(index));
                 }
             } else {
-                const Value value = materializeVariable(ctx, op->variable);
-                if (index >= 0 && index < static_cast<double>(value.utf16Length())) letter = value.utf16CharAt(static_cast<size_t>(index));
+                letterOfValue(materializeVariable(ctx, op->variable), index, letter);
             }
         }
     }
@@ -262,8 +273,7 @@ void LIR_FUNC jitLetterOfVariable(Context *ctx, const StringOp *op) {
             letter = Math::utf16CharAt(std::string_view(text), static_cast<size_t>(index));
         }
     } else if (kind != Dirty::Untouched) {
-        const Value value = materializeVariable(ctx, op->variable);
-        if (index >= 0 && index < static_cast<double>(value.utf16Length())) letter = value.utf16CharAt(static_cast<size_t>(index));
+        letterOfValue(materializeVariable(ctx, op->variable), index, letter);
     }
     return;
 }
@@ -472,8 +482,7 @@ void LIR_FUNC jitStringOp(Context *ctx, const StringOp *op) {
         std::string &letter = strs[op->outPosition];
         ctx->strHigh = std::max(ctx->strHigh, op->outPosition + 1);
         if (text.isString()) StringPool::utf16LetterAt(text.stringId(), index, letter);
-        else if (index >= 0 && index < static_cast<double>(text.utf16Length())) letter = text.utf16CharAt(static_cast<size_t>(index));
-        else letter.clear();
+        else letterOfValue(text, index, letter);
         return;
     }
     case StringOp::LetterOfJoin:
