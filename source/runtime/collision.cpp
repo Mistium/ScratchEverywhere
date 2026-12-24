@@ -142,13 +142,19 @@ std::shared_ptr<CollisionMask> collision::generateCollisionMask(Sprite *sprite, 
 }
 
 static bool isMaskStale(const CollisionMask &mask, const Costume &costume) {
-    const auto it = Scratch::costumeImages.find(costume.fullName);
-    if (it == Scratch::costumeImages.end()) return false;
-    return it->second.get() != mask.cachedImagePtr || it->second->getScale() != mask.sourceScale;
+    if (mask.checkedGeneration != Scratch::costumeImagesGeneration) {
+        const auto it = Scratch::costumeImages.find(costume.fullName);
+        mask.checkedImage = it == Scratch::costumeImages.end() ? nullptr : it->second.get();
+        mask.checkedGeneration = Scratch::costumeImagesGeneration;
+    }
+    if (mask.checkedImage == nullptr) return false;
+    return mask.checkedImage != mask.cachedImagePtr || mask.checkedImage->getScale() != mask.sourceScale;
 }
 
-static std::shared_ptr<CollisionMask> getValidCollisionMask(Sprite *sprite, bool restoreColorData = false) {
+static const std::shared_ptr<CollisionMask> &getValidCollisionMask(Sprite *sprite, bool restoreColorData = false) {
+    static const std::shared_ptr<CollisionMask> none;
     auto &costume = sprite->costumes[sprite->currentCostume];
+    if (costume.collisionMask && !isMaskStale(*costume.collisionMask, costume)) return costume.collisionMask;
     std::shared_ptr<CollisionMask> mask = costume.collisionMask;
     if (mask && isMaskStale(*mask, costume)) mask = nullptr;
 
@@ -165,11 +171,11 @@ static std::shared_ptr<CollisionMask> getValidCollisionMask(Sprite *sprite, bool
             if (image != Scratch::costumeImages.end()) image->second->ensureColorData();
         }
         mask = collision::generateCollisionMask(sprite);
-        if (mask == nullptr) return nullptr;
+        if (mask == nullptr) return none;
         if (shared && (!shared->collisionMask || isMaskStale(*shared->collisionMask, *shared))) shared->collisionMask = mask;
     }
     costume.collisionMask = mask;
-    return mask;
+    return costume.collisionMask;
 }
 
 static Sprite *getSpriteAbove(Sprite *sprite) {
@@ -508,7 +514,7 @@ static std::vector<Sprite *> colorEnvironment(Sprite *self, float selfRadius) {
     for (auto it = Scratch::sprites.rbegin(); it != Scratch::sprites.rend(); ++it) {
         Sprite *candidate = *it;
         if (candidate == self || !candidate->visible || candidate->ghostEffect >= 100.0f) continue;
-        auto mask = getValidCollisionMask(candidate, true);
+        const auto &mask = getValidCollisionMask(candidate, true);
         if (!mask) continue;
 #ifdef __XBOX__
         const float size = getEffectiveSpriteSize(candidate, candidate->costumes[candidate->currentCostume]);
@@ -589,7 +595,7 @@ struct ColorQuery {
     bool hasShapeEffects;
 };
 
-static ColorQuery prepareColorQuery(Sprite *s, std::shared_ptr<CollisionMask> mask) {
+static ColorQuery prepareColorQuery(Sprite *s, const std::shared_ptr<CollisionMask> &mask) {
     ColorQuery q;
     q.sprite = s;
     q.mask = mask.get();
@@ -699,7 +705,7 @@ bool collision::isTouchingColor(Sprite *sprite, uint8_t r, uint8_t g, uint8_t b)
     std::vector<ColorQuery> envQ;
     envQ.reserve(environment.size());
     for (Sprite *c : environment) {
-        auto cm = getValidCollisionMask(c, true);
+        const auto &cm = getValidCollisionMask(c, true);
         if (!cm) continue;
         envQ.push_back(prepareColorQuery(c, cm));
     }
@@ -709,7 +715,10 @@ bool collision::isTouchingColor(Sprite *sprite, uint8_t r, uint8_t g, uint8_t b)
     const float minY = std::floor(sprite->yPosition - scaledRadius);
     const float maxY = std::ceil(sprite->yPosition + scaledRadius);
 
-    if (globalRenderer) globalRenderer->preparePenColorQuery(minX, minY, maxX, maxY);
+    if (globalRenderer) {
+        globalRenderer->penColorIdleFrames = 0;
+        globalRenderer->preparePenColorQuery(minX, minY, maxX, maxY);
+    }
 
     uint8_t er, eg, eb;
     for (float y = minY; y <= maxY; y += 1.0f) {
@@ -735,7 +744,7 @@ bool collision::colorIsTouchingColor(Sprite *sprite, uint8_t maskR, uint8_t mask
     std::vector<ColorQuery> envQ;
     envQ.reserve(environment.size());
     for (Sprite *c : environment) {
-        auto cm = getValidCollisionMask(c, true);
+        const auto &cm = getValidCollisionMask(c, true);
         if (!cm) continue;
         envQ.push_back(prepareColorQuery(c, cm));
     }
@@ -745,7 +754,10 @@ bool collision::colorIsTouchingColor(Sprite *sprite, uint8_t maskR, uint8_t mask
     const float minY = std::floor(sprite->yPosition - scaledRadius);
     const float maxY = std::ceil(sprite->yPosition + scaledRadius);
 
-    if (globalRenderer) globalRenderer->preparePenColorQuery(minX, minY, maxX, maxY);
+    if (globalRenderer) {
+        globalRenderer->penColorIdleFrames = 0;
+        globalRenderer->preparePenColorQuery(minX, minY, maxX, maxY);
+    }
 
     uint8_t sr, sg, sb, er, eg, eb;
     for (float y = minY; y <= maxY; y += 1.0f) {

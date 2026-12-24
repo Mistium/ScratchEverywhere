@@ -126,6 +126,7 @@ bool Scratch::useCustomUsername = false;
 std::string Scratch::customUsername;
 
 std::unordered_map<std::string, std::shared_ptr<Image>> Scratch::costumeImages;
+uint64_t Scratch::costumeImagesGeneration = 1;
 std::set<std::string> Scratch::failedCostumeImages;
 
 namespace {
@@ -160,13 +161,13 @@ void registerMemoryReporters() {
         return bytes;
     });
     MemoryMonitor::registerReporter(Category::Graphics, [] {
-        const size_t os = MemoryMonitor::lastStats().graphicsBytes;
-        if (os) {
-            size_t counted = FontManager::gpuBytes();
-            forEachImage([&](const Image &image) { counted += image.gpuBytes(); });
-            return os > counted ? os - counted : size_t(0);
-        }
-        return size_t(0);
+        // The pen layer copy is in main memory even when graphics have a separate pool.
+        const size_t penCopy = globalRenderer ? globalRenderer->penColorBytes() : size_t(0);
+        const OS::MemoryStats &stats = MemoryMonitor::lastStats();
+        if (stats.graphicsBytes == 0 || stats.secondaryTotal) return penCopy;
+        size_t counted = FontManager::gpuBytes();
+        forEachImage([&](const Image &image) { counted += image.gpuBytes(); });
+        return penCopy + (stats.graphicsBytes > counted ? stats.graphicsBytes - counted : size_t(0));
     });
     MemoryMonitor::registerReporter(Category::Audio, [] { return Mixer::memoryBytes(); });
     MemoryMonitor::registerReporter(Category::Fonts, [] { return FontManager::memoryBytes() + (gpuIsInProcess() ? FontManager::gpuBytes() : 0); });
@@ -207,6 +208,9 @@ bool Scratch::initializeRuntime() {
         if (level == MemoryMonitor::ReclaimLevel::Hard) Scratch::releaseProjectArchive();
     });
     MemoryMonitor::registerReclaimer("costume images", [](MemoryMonitor::ReclaimLevel level) { Scratch::reclaimMemory(level == MemoryMonitor::ReclaimLevel::Hard); });
+    MemoryMonitor::registerReclaimer("pen layer copy", [](MemoryMonitor::ReclaimLevel) {
+        if (globalRenderer) globalRenderer->releasePenColor();
+    });
 #ifdef ENABLE_AUDIO
     MemoryMonitor::registerReclaimer("sound file cache", [](MemoryMonitor::ReclaimLevel) { SoundStream::clearFileCache(); });
 #endif
@@ -339,6 +343,7 @@ void Scratch::cleanupScratchProject() {
 
     Scratch::cleanupSprites();
     costumeImages.clear();
+    costumeImagesGeneration++;
     failedCostumeImages.clear();
     Mixer::cleanupAudio();
     Render::monitors.clear();

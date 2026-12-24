@@ -1081,6 +1081,42 @@ void Mixer::setSoundVolume(std::string name, float volume) {
 #endif
 }
 
+#ifdef ENABLE_AUDIO
+// Sprites can have hundreds of sounds and set this every tick, so take the lock once and copy no names.
+static void configureSounds(const SharedVector<Sound> &sounds, float SoundConfig::*field, float value) {
+    if (sounds.empty()) return;
+    Mixer::drainRetiredStreams();
+    Mixer::mutex.lock();
+    for (const Sound &sound : sounds) {
+        // Nothing is ever removed from configs, so the entry stays where it is.
+        if (sound.config.entry == nullptr) sound.config.entry = &Mixer::configs[sound.fullName];
+        sound.config.entry->*field = value;
+        if (Mixer::streams.empty()) continue;
+        const auto stream = Mixer::streams.find(sound.fullName);
+        if (stream != Mixer::streams.end()) stream->second->config.*field = value;
+    }
+    Mixer::mutex.unlock();
+}
+#endif
+
+void Mixer::setPitch(const SharedVector<Sound> &sounds, float pitch) {
+#ifdef ENABLE_AUDIO
+    configureSounds(sounds, &SoundConfig::pitch, static_cast<float>(pow(2, pitch / 120.0)));
+#endif
+}
+
+void Mixer::setPan(const SharedVector<Sound> &sounds, float pan) {
+#ifdef ENABLE_AUDIO
+    configureSounds(sounds, &SoundConfig::pan, pan);
+#endif
+}
+
+void Mixer::setSoundVolume(const SharedVector<Sound> &sounds, float volume) {
+#ifdef ENABLE_AUDIO
+    configureSounds(sounds, &SoundConfig::volume, volume);
+#endif
+}
+
 double Mixer::getSoundPosition(std::string name) {
 #ifdef ENABLE_AUDIO
     double seconds = 0.0;

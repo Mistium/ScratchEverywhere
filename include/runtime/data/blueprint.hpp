@@ -411,6 +411,20 @@ struct SE_EXPORT Block {
     std::unique_ptr<BlockProcedureData> procedureData_;
 };
 
+class SoundConfig;
+
+// Where a sound's entry in Mixer::configs is, once it was needed. Copies look it up again, as they can be renamed.
+struct SoundConfigEntry {
+    SoundConfig *entry = nullptr;
+
+    SoundConfigEntry() = default;
+    SoundConfigEntry(const SoundConfigEntry &) {}
+    SoundConfigEntry &operator=(const SoundConfigEntry &) {
+        entry = nullptr;
+        return *this;
+    }
+};
+
 struct SE_EXPORT Sound {
     std::string id;
     std::string name;
@@ -418,6 +432,7 @@ struct SE_EXPORT Sound {
     std::string fullName;
     int sampleRate;
     int sampleCount;
+    mutable SoundConfigEntry config;
 };
 
 struct CollisionMask;

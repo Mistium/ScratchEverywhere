@@ -37,6 +37,9 @@ SE_EXPORT bool isSupported();
 
 SE_EXPORT Pressure refresh();
 
+/** The pressure found by the last update(). */
+SE_EXPORT Pressure pressure();
+
 SE_EXPORT const OS::MemoryStats &lastStats();
 
 SE_EXPORT std::string formatBytes(size_t bytes);
