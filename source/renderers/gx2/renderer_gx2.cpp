@@ -537,7 +537,8 @@ void Renderer_GX2::penStamp(Sprite *sprite) {
     params.brightness = sprite->brightnessEffect;
     params.blend = true;
 
-    penBegin(window, penX - halfDiag, penY - halfDiag, penX + halfDiag, penY + halfDiag);
+    // Exact sizes and pixel snapping can draw outside halfDiag, so count the whole layer as drawn over.
+    penBegin(window, -INFINITY, -INFINITY, INFINITY, INFINITY);
     flushPenBatch();
     image->render(params);
 }
